@@ -63,6 +63,20 @@ def test_store_roundtrip_latest_and_series(sessions: sessionmaker[Session]) -> N
     assert all(s.observed_at <= t for t, snaps in grid for s in snaps.values())
 
 
+def test_series_at_observation_times_keeps_sparse_snapshots(
+    sessions: sessionmaker[Session],
+) -> None:
+    hours = (0, 7, 15, 40)
+    with session_scope(sessions) as s:
+        store.save(s, [_snap("polygon", FIXED_NOW + timedelta(hours=h)) for h in hours])
+    with session_scope(sessions) as s:
+        end = FIXED_NOW + timedelta(hours=40)
+        native = store.series(s, "USDC", FIXED_NOW, end, None)
+        grid = store.series(s, "USDC", FIXED_NOW, end, timedelta(hours=1))
+    assert [t for t, _ in native] == [FIXED_NOW + timedelta(hours=h) for h in hours]
+    assert len(grid) == 10  # 3 + 3 + 3 + 1 grid hours within 2 h of a snapshot; the rest omitted
+
+
 @pytest.fixture
 def db_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     url = f"sqlite:///{tmp_path / 'aave.sqlite'}"
@@ -108,3 +122,40 @@ def test_cli_aave_commands(db_env: str, tmp_path: Path, capsys: pytest.CaptureFi
     report = json.loads((tmp_path / "bt" / "report.json").read_text())
     assert report["data_label"] == "SYNTHETIC" and len(report["results"]) == 3
     assert cli.main(["aave", "backtest", str(ROOT / "experiments" / "aave_usdc.toml")]) == 1
+
+
+def test_cli_backtest_on_recorded_snapshots(
+    db_env: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["db", "upgrade"]) == 0
+    engine = create_db_engine(db_env)
+    with session_scope(make_session_factory(engine)) as s:
+        times = [FIXED_NOW + timedelta(hours=h) for h in (0, 8, 30)]
+        # arbitrum pays more but is not in ``chains``, so the chaser must not use it
+        store.save(s, [_snap("polygon", t) for t in times])
+        store.save(s, [_snap("arbitrum", t, debt="890000") for t in times])
+    engine.dispose()
+    cfg = tmp_path / "real.toml"
+    cfg.write_text(
+        f"""symbol = "USDC"
+capital = "1000"
+start_chain = "polygon"
+chains = ["polygon"]
+start = "{FIXED_NOW.isoformat()}"
+end = "{(FIXED_NOW + timedelta(days=2)).isoformat()}"
+step = "snapshots"
+rebalance_hours = 24
+[[policies]]
+type = "static"
+chain = "polygon"
+[[policies]]
+type = "chaser"
+"""
+    )
+    assert cli.main(["aave", "backtest", str(cfg), "--output", str(tmp_path / "out")]) == 0
+    assert "max gap 22.0 h" in capsys.readouterr().out
+    report = json.loads((tmp_path / "out" / "report.json").read_text())
+    assert report["data_label"] == "exchange_api" and report["coverage"]["steps"] == 3
+    static, chaser = report["results"]
+    assert static["days"] == 1.25
+    assert chaser["final"] == static["final"]

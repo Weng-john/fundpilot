@@ -113,12 +113,20 @@ class BacktestConfig:
     symbol: str
     capital: Decimal
     start_chain: str  # where the capital sits initially (wallet)
-    rebalance_every: int = 24  # steps
+    rebalance_every: int = 24  # steps (used when rebalance_interval is None)
     costs: AllocatorConfig = field(default_factory=AllocatorConfig)
     # "observed" (conservative): a withdrawal can take at most the liquidity observed in the
     # historical snapshot - as if borrowers would also absorb our deposit. "with_us": our own
     # deposit is always withdrawable (borrow demand constant), so lock-ups never occur.
     withdrawal_liquidity: str = "observed"
+    # Minimum elapsed time between evaluations. Needed for irregularly spaced snapshots, where a
+    # step count does not correspond to a fixed duration. timedelta(0) = evaluate at every step.
+    rebalance_interval: timedelta | None = None
+
+    def due(self, step: int, now: datetime, last: datetime | None) -> bool:
+        if self.rebalance_interval is None:
+            return step % self.rebalance_every == 0
+        return last is None or now - last >= self.rebalance_interval
 
 
 @dataclass(slots=True)
@@ -182,6 +190,7 @@ def simulate(
     history: list[tuple[datetime, dict[str, Decimal]]] = []
     prev_t: datetime | None = None
     prev_snaps: Snapshots = {}
+    last_eval: datetime | None = None
     for step, (t, snaps) in enumerate(series):
         if prev_t is not None:
             dt = Decimal((t - prev_t).total_seconds())
@@ -192,7 +201,8 @@ def simulate(
                 gain = amt * s.supply_apr_with(amt) * dt / SECONDS_PER_YEAR
                 positions[k] = amt + gain
                 interest += gain
-        if step % cfg.rebalance_every == 0:
+        if cfg.due(step, t, last_eval):
+            last_eval = t
             observed = {k: _with_us(s, positions.get(k, ZERO)) for k, s in snaps.items()}
             target = policy.target(observed, positions, wallet)
             if target is not None:

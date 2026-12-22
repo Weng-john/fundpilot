@@ -1,0 +1,37 @@
+# Aave V3 USDT supply strategies on RECORDED snapshots (branch collected-data). SIMULATED results.
+# Load the data first: `fundpilot import-yields --csv-dir <dir>`.
+# Costs are the same assumptions as aave_usdt.toml, not measured fees.
+name = "aave_usdt_real"
+symbol = "USDT"
+capital = "10000"
+start_chain = "polygon"
+chains = ["polygon", "arbitrum"]   # the chains that are being collected
+start = "2026-11-04T18:00:00+00:00"
+end = "2026-12-22T04:00:00+00:00"
+step = "snapshots"                 # observation times; snapshots arrive about every 7.5 h
+rebalance_hours = 24
+horizon_days = 30
+spread_half_life_days = 3
+max_utilization = "0.92"
+min_gain = 5
+withdrawal_liquidity = "observed"
+
+[costs]
+bridge = 5
+[costs.tx]
+arbitrum = 0.3
+polygon = 0.1
+
+[[policies]]
+type = "static"
+chain = "polygon"
+
+[[policies]]
+type = "static"
+chain = "arbitrum"
+
+[[policies]]
+type = "chaser"
+
+[[policies]]
+type = "allocator"

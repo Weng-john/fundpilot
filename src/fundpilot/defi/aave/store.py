@@ -55,12 +55,15 @@ def series(
     symbol: str,
     start: datetime,
     end: datetime,
-    step: timedelta,
+    step: timedelta | None,
     origins: Collection[DataOrigin] = (DataOrigin.EXCHANGE_API,),
     max_staleness: timedelta = timedelta(hours=2),
 ) -> list[tuple[datetime, dict[str, ReserveSnapshot]]]:
     """Point-in-time grid: at each ``t`` the latest snapshot per market observed at or before
-    ``t`` (and not older than ``max_staleness``)."""
+    ``t`` (and not older than ``max_staleness``). Grid times without a fresh snapshot are omitted.
+
+    ``step=None`` uses the observation times themselves instead of a grid, so that no snapshot is
+    skipped or repeated. Use it for irregularly collected data."""
     rows = session.scalars(
         select(DefiReserveSnapshotRow)
         .where(
@@ -76,9 +79,16 @@ def series(
         s = _to_model(r)
         by_key.setdefault(s.key, []).append(s)
     times = {k: [s.observed_at for s in v] for k, v in by_key.items()}
+    grid: list[datetime] = []
+    if step is None:
+        grid = sorted({t for ts in times.values() for t in ts if t >= ensure_utc(start)})
+    else:
+        t = ensure_utc(start)
+        while t <= ensure_utc(end):
+            grid.append(t)
+            t += step
     out = []
-    t = ensure_utc(start)
-    while t <= ensure_utc(end):
+    for t in grid:
         snaps = {}
         for k, items in by_key.items():
             i = bisect_right(times[k], t)
@@ -86,5 +96,4 @@ def series(
                 snaps[k] = items[i - 1]
         if snaps:
             out.append((t, snaps))
-        t += step
     return out

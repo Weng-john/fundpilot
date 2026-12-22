@@ -39,7 +39,7 @@ logs a warning.
 ## Chain selection
 
 By user preference (2026-11-04), the default chains exclude Ethereum mainnet because of gas: `LOW_GAS_CHAINS = polygon, arbitrum, base, optimism, avalanche`. Set them via:
-- `chains = [...]` in experiment TOMLs;
+- `chains = [...]` in experiment TOMLs (ignored by the backtest before 2026-12-22; now applied);
 - `--chains` on `fundpilot aave plan`;
 - `AllocatorConfig(allowed_chains=None)` to allow every chain.
 
@@ -48,7 +48,7 @@ USDT reserves: Polygon (address-book symbol USDT0), Arbitrum, Optimism, Avalanch
 **Costs are assumptions.**
 - The per-transaction gas values in the configs are placeholders.
 - The bridge cost dominates on low-gas chains (default 5 per cross-chain move), so set it from the bridge you would actually use.
-- On low-gas chains, frequent rebalancing is cheap. The synthetic demo then favours the naive APY chaser: 9.5 % vs 7.6 % net, with 66 vs 22 moves. This depends entirely on the assumed bridge cost and on synthetic data, so it is not a conclusion.
+- On low-gas chains, frequent rebalancing is cheap. The synthetic demo then favours the naive APY chaser: 9.5 % vs 7.6 % net for USDC (66 vs 22 moves) and 8.1 % vs 6.0 % for USDT. This depends entirely on the assumed bridge cost and on synthetic data, so it is not a conclusion.
 
 ## Allocator
 
@@ -80,6 +80,40 @@ Not modelled:
 Baselines:
 - `static` (one market, never moves);
 - `chaser` (highest observed APR, ignores impact and costs).
+
+## Backtest on recorded snapshots (2026-11-04 → 2026-12-22)
+
+**SIMULATED** on 136 real snapshots per reserve (`collected-data` branch). Not realised returns.
+
+Net APR, evaluated every 24 h, starting from a wallet on Polygon:
+
+| symbol | capital | bridge cost | static Polygon | static Arbitrum | chaser | allocator |
+|---|---|---|---|---|---|---|
+| USDT | 1,000 | 1 | 2.97 % | 2.73 % | −1.67 % | 2.97 % |
+| USDT | 10,000 | 1 | 3.04 % | 3.62 % | 3.25 % | 3.04 % |
+| USDT | 10,000 | 5 | 3.04 % | 3.32 % | 1.71 % | 3.04 % |
+| USDT | 100,000 | 1 | 3.02 % | 3.65 % | 3.69 % | 3.64 % |
+| USDC | 1,000 | 1 | 2.85 % | 3.08 % | 0.84 % | 2.85 % |
+| USDC | 10,000 | 1 | 2.92 % | 3.98 % | 3.83 % | 2.92 % |
+| USDC | 10,000 | 5 | 2.92 % | 3.67 % | 2.90 % | 2.92 % |
+| USDC | 100,000 | 1 | 2.90 % | 4.05 % | 4.10 % | 3.55 % |
+
+The table uses `min_gain = 1`; the experiment files use 5.
+
+Findings:
+- **The allocator did not beat simply holding Arbitrum** at 1,000–100,000, except at 1,000 USDT, where the bridge cost dominates. At 10,000 it never left Polygon: with the 3-day half-life the expected gain is smaller than the assumed costs. It protects small balances from churn (unlike the chaser) but misses a persistent spread.
+- The Arbitrum − Polygon spread averaged 0.67 pp (USDT) and 1.01 pp (USDC). Its deviations faded within about 1–2 days, but around a non-zero mean. The allocator assumes the *whole* spread decays to zero, which is why it under-reacts. Do not tune this on the same seven weeks that revealed it.
+- **Arbitrum USDC pays more and was at times not withdrawable.** Utilisation was ≥ 95 % in 7 of 136 snapshots (2026-11-16/17 and 11-20/21); available liquidity fell to 188 USDC at 2026-11-16 22:22 UTC. The simulated policies had zero blocked withdrawals only because none tried to leave at those moments.
+- Static policies hide this risk, so a higher APR here is not a free gain.
+
+Limits:
+- One seven-week window with a falling rate level; no claim about other periods.
+- Snapshots are about 7.5 h apart (longest gap 25 h). Rates in between are unknown; the step-start APR is assumed. Using the step-end APR instead changes the time average by at most 0.05 pp.
+- Gas and bridge costs are assumptions.
+
+Reproduce: `fundpilot import-yields --csv-dir <collected-data>/yields`, then `fundpilot aave backtest experiments/aave_usdt_real.toml` (or `aave_usdc_real.toml`).
+
+Settings for irregular data: `step = "snapshots"` uses the observation times, and `rebalance_hours` measures elapsed time. With an hourly grid and `rebalance_every = 24`, grid hours without a fresh snapshot are omitted, so "24 steps" would silently mean several days.
 
 ## Usage
 

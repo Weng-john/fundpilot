@@ -9,7 +9,9 @@ import sys
 import tomllib
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 from fundpilot.core.models import DataOrigin
@@ -219,6 +221,18 @@ def _report(results: list[BacktestResult], label: str, raw: dict[str, Any]) -> d
     }
 
 
+def _coverage(times: list[datetime]) -> dict[str, Any]:
+    """How densely the window is observed; between steps the step-start APR is assumed."""
+    gaps = sorted((b - a).total_seconds() / 3600 for a, b in pairwise(times))
+    return {
+        "steps": len(times),
+        "first": times[0],
+        "last": times[-1],
+        "median_gap_hours": round(median(gaps), 2),
+        "max_gap_hours": round(gaps[-1], 2),
+    }
+
+
 def cmd_backtest(settings: Any, args: argparse.Namespace, sessions_factory: Any) -> int:
     raw = tomllib.loads(Path(args.config).read_text())
     symbol = raw["symbol"]
@@ -230,6 +244,7 @@ def cmd_backtest(settings: Any, args: argparse.Namespace, sessions_factory: Any)
         tx_cost={k: D(str(v)) for k, v in costs.get("tx", {}).items()} or AllocatorConfig().tx_cost,
         bridge_cost=D(str(costs.get("bridge", 5))),
         min_gain=D(str(raw.get("min_gain", 1))),
+        allowed_chains=tuple(raw["chains"]) if "chains" in raw else LOW_GAS_CHAINS,
         spread_half_life_days=(
             None
             if raw.get("spread_half_life_days") == 0
@@ -239,6 +254,7 @@ def cmd_backtest(settings: Any, args: argparse.Namespace, sessions_factory: Any)
     start = ensure_utc(datetime.fromisoformat(raw["start"]))
     end = ensure_utc(datetime.fromisoformat(raw["end"]))
     step = timedelta(seconds=int(raw.get("step_seconds", 3600)))
+    native = raw.get("step") == "snapshots"  # observation times instead of a fixed grid
     if args.synthetic_demo:
         model = RateModel.from_bps(9000, 0, 550, 3500)
         mk = [
@@ -261,7 +277,14 @@ def cmd_backtest(settings: Any, args: argparse.Namespace, sessions_factory: Any)
         label = "SYNTHETIC"
     else:
         with sessions_factory(settings) as sessions, session_scope(sessions) as s:
-            data = store.series(s, symbol, start, end, step, (DataOrigin.EXCHANGE_API,))
+            data = store.series(
+                s,
+                symbol,
+                start,
+                end,
+                None if native else step,
+                (DataOrigin.EXCHANGE_API,),
+            )
         label = "exchange_api"
         if len(data) < 2:
             print(
@@ -277,9 +300,15 @@ def cmd_backtest(settings: Any, args: argparse.Namespace, sessions_factory: Any)
         int(raw.get("rebalance_every", 24)),
         alloc,
         raw.get("withdrawal_liquidity", "observed"),
+        (
+            timedelta(hours=float(raw["rebalance_hours"]))
+            if raw.get("rebalance_hours") is not None
+            else None
+        ),
     )
     results = [simulate(data, p, bt) for p in _policies(raw, symbol, alloc)]
     report = _report(results, label, raw)
+    report["coverage"] = _coverage([t for t, _ in data])
     out = (
         Path(args.output)
         if args.output
@@ -292,6 +321,11 @@ def cmd_backtest(settings: Any, args: argparse.Namespace, sessions_factory: Any)
     out.mkdir(parents=True, exist_ok=True)
     (out / "report.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
     print(f"> {report['warning']}")
+    cov = report["coverage"]
+    print(
+        f"> {cov['steps']} steps, median gap {cov['median_gap_hours']} h, "
+        f"max gap {cov['max_gap_hours']} h"
+    )
     for r in report["results"]:
         print(
             f"{r['policy']:28} net APR {r['net_apr'] * 100:7.3f}%  costs {float(r['costs']):9.2f}"
