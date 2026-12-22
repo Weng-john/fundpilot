@@ -48,4 +48,10 @@ jobs:
           git add yields
           if git diff --cached --quiet; then echo "no new rows"; exit 0; fi
           git commit -q -m "data: yields $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push origin collected-data
+          # GitHub occasionally rejects a push with a transient server error, so retry.
+          for delay in 5 15 45 90 0; do
+            if git push origin collected-data; then exit 0; fi
+            if [ "$delay" -gt 0 ]; then echo "push failed; retrying in ${delay}s"; sleep "$delay"; fi
+          done
+          echo "::error::could not push collected data after 5 attempts"
+          exit 1
