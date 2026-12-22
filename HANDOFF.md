@@ -198,3 +198,13 @@ Check `git log` for which parts landed.
 - **Dashboard:** new **Yields** tab (`/api/yields`), checked in a headless browser against real data.
 - Docs: `docs/yields.md`.
 - **Open checks:** after the first scheduled run, confirm that OKX does not block GitHub runner IPs and that the publicnode RPCs work from GitHub.
+
+**2026-11-04: PR #9 merged; automatic collection is live.**
+- The first manual run of *Collect yields* succeeded (Actions run 41888169541). OKX is reachable from GitHub runners, and the publicnode RPCs work.
+- Data lives on the `collected-data` branch (`yields/*.csv`). It is scheduled hourly at :23 UTC.
+- To use the data: `git fetch origin collected-data && git worktree add ../fundpilot-data origin/collected-data && uv run fundpilot import-yields --csv-dir ../fundpilot-data/yields`.
+
+**2026-12-22: collection status after seven weeks.**
+- 137 runs, 136 succeeded. Run #68 (2026-11-24) failed at `git push` with a GitHub server error (`fatal error in commit_refs_rules`); the push now retries up to five times.
+- GitHub starts the hourly schedule only about every 7.5 h (longest gap about 25 h). OKX data still has no hourly gaps, because each run fetches the last 48 h. Aave has one snapshot per run, so it is sparse (136 per reserve).
+- The repository is public, and GitHub disables scheduled workflows in public repositories after 60 days without repository activity. Whether the collector's own pushes count as activity is not confirmed; check that the workflow is still `active`.
