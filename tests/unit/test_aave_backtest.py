@@ -150,3 +150,26 @@ def test_same_chain_wallet_deposit_has_no_bridge_cost() -> None:
     assert move_cost("polygon:USDT", "arbitrum:USDT", cfg) == (
         cfg.tx_cost["polygon"] + cfg.tx_cost["arbitrum"] + cfg.bridge_cost
     )
+
+
+def test_rebalance_interval_is_elapsed_time_on_irregular_series() -> None:
+    hourly = _series(steps=24 * 8)
+    sparse = [x for i, x in enumerate(hourly) if i % 7 == 0]  # one observation every 7 h
+    evaluated: list[int] = []
+
+    class Spy:
+        name = "spy"
+
+        def target(self, snaps, positions, wallet):  # type: ignore[no-untyped-def]
+            evaluated.append(1)
+
+    def count(**kw: object) -> int:
+        evaluated.clear()
+        cfg = BacktestConfig("USDC", D(1000), "ethereum", costs=NO_COST, **kw)  # type: ignore[arg-type]
+        simulate(sparse, Spy(), cfg)
+        return len(evaluated)
+
+    assert len(sparse) == 28
+    assert count(rebalance_every=24) == 2  # steps: 7 days apart, not daily
+    assert count(rebalance_interval=timedelta(hours=24)) == 7  # every 28 h (first obs >= 24 h)
+    assert count(rebalance_interval=timedelta(0)) == 28

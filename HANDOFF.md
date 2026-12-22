@@ -208,3 +208,8 @@ Check `git log` for which parts landed.
 - 137 runs, 136 succeeded. Run #68 (2026-11-24) failed at `git push` with a GitHub server error (`fatal error in commit_refs_rules`); the push now retries up to five times.
 - GitHub starts the hourly schedule only about every 7.5 h (longest gap about 25 h). OKX data still has no hourly gaps, because each run fetches the last 48 h. Aave has one snapshot per run, so it is sparse (136 per reserve).
 - The repository is public, and GitHub disables scheduled workflows in public repositories after 60 days without repository activity. Whether the collector's own pushes count as activity is not confirmed; check that the workflow is still `active`.
+
+**2026-12-22: Aave backtest on real snapshots.**
+- Added `step = "snapshots"` and `rebalance_hours` for irregular data; `chains` in the experiment TOMLs is now applied. New: `experiments/aave_{usdt,usdc}_real.toml`.
+- Result (SIMULATED, seven weeks): the allocator did not beat holding Arbitrum; Arbitrum USDC was briefly almost impossible to withdraw. Table and limits: `docs/aave.md`.
+- User decisions (2026-12-22): do the backtest, then a cross-venue allocator (OKX Flexible / Aave). **Ask the user for capital, transfer costs and risk limits before building it**; the user wants questions first, not independent decisions.
