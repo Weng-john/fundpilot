@@ -14,7 +14,7 @@ Focus venues (2026-11-04):
 
 Notes:
 - Scheduled workflows run only from the **default branch**, so collection starts after this branch is merged into `main`. It can also be started manually: Actions → *Collect yields* → *Run workflow*.
-- GitHub Actions minutes: about 1 minute per run, roughly 720 minutes/month. That fits the free tier of private repositories (2,000 min/month, per GitHub's published plan, which may change).
+- GitHub Actions minutes: about 1 minute per run. At the observed ~90 runs/month that is ~90 minutes (720 if GitHub started every hourly run). That fits the free tier of private repositories (2,000 min/month, per GitHub's published plan, which may change).
 - If OKX blocks GitHub's runner IPs, the job fails visibly in the Actions tab. In that case run the collector on your own machine instead (below).
 
 Load the collected data into a database for the dashboard:
@@ -40,3 +40,24 @@ FUNDPILOT_AAVE_RPC_URLS='{"polygon": "https://polygon-bor-rpc.publicnode.com", "
 - Bitfinex is grey and marked *reference*.
 
 All figures are recorded market rates, not realised account returns.
+
+## Cross-venue allocation (OKX Flexible + Aave)
+
+`fundpilot allocate backtest <toml>` simulates policies; `fundpilot allocate plan <toml> --symbol USDC` prints a dry-run recommendation. Neither sends anything. Module: `yields/allocator.py`.
+
+- OKX Flexible is treated as one more venue without own impact and with instant redemption. At most `max_share_per_pool` goes into one Aave pool; OKX is exempt.
+- States are hourly: the OKX rate of that hour plus the latest Aave snapshot, carried forward up to 26 h.
+
+**SIMULATED, TWD 100,000 (3,027 USD at 33.032), 2026-11-04 → 12-22, 47 days** (`experiments/allocate_twd100k.toml`, transfer 0.1 USD, gas 0.1–0.3 USD):
+
+| policy | USDT net APR | USDT profit (USD) | USDC net APR | USDC profit (USD) | USDC minimum withdrawable |
+|---|---|---|---|---|---|
+| OKX 100 % | 2.63 % | 10.34 | 1.99 % | 7.79 | 100 % |
+| OKX 50 % / Arbitrum 50 % | 3.08 % | 12.09 | 2.93 % | 11.52 | 56 % |
+| Polygon 50 % / Arbitrum 50 % | 3.24 % | 12.70 | 3.35 % | 13.16 | 56 % |
+| allocator (50 % cap) | 2.63 % | 10.34 | 2.40 % | 9.43 | 100 % |
+| chaser (no cap) | 2.89 % | 11.35 | 3.76 % | 14.76 | 6 % |
+
+- The differences are a few USD. Buying and selling USDT/USDC against TWD, and moves of USD/TWD, are not included and can outweigh them: 0.4 % of the capital is 12 USD, the whole profit.
+- The allocator again trails fixed splits (see `docs/aave.md` for the reason). It has not been tuned on this window on purpose.
+- One seven-week window; fixed splits were evaluated on the same data that shows Arbitrum paying more, so this does not prove they will win later.

@@ -49,6 +49,7 @@ class AllocatorConfig:
     bridge_cost: Decimal = Decimal(5)  # fixed cost per cross-chain transfer
     min_gain: Decimal = Decimal(1)  # extra expected gain required to act
     max_share: Decimal = Decimal(1)  # max share of capital in one market
+    uncapped_chains: tuple[str, ...] = ()  # venues exempt from ``max_share``
     # chains the allocator may use (None = all). Low-gas default: Ethereum mainnet excluded.
     allowed_chains: tuple[str, ...] | None = LOW_GAS_CHAINS
     # Rate spreads between markets mean-revert; the expected benefit of a move is the spread
@@ -153,7 +154,7 @@ def plan(
         if not s.tradable or s.utilization > cfg.max_utilization:
             return current[k]  # may keep, may not add
         headroom = base[k].cap_headroom()
-        cap = total * cfg.max_share
+        cap = total * (Decimal(1) if s.chain in cfg.uncapped_chains else cfg.max_share)
         if headroom is not None:
             cap = min(cap, current[k] + max(ZERO, (headroom - current[k]) * cfg.cap_buffer))
         return max(cap, ZERO)
