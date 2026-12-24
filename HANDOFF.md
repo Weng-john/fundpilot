@@ -213,3 +213,10 @@ Check `git log` for which parts landed.
 - Added `step = "snapshots"` and `rebalance_hours` for irregular data; `chains` in the experiment TOMLs is now applied. New: `experiments/aave_{usdt,usdc}_real.toml`.
 - Result (SIMULATED, seven weeks): the allocator did not beat holding Arbitrum; Arbitrum USDC was briefly almost impossible to withdraw. Table and limits: `docs/aave.md`.
 - User decisions (2026-12-22): do the backtest, then a cross-venue allocator (OKX Flexible / Aave). **Ask the user for capital, transfer costs and risk limits before building it**; the user wants questions first, not independent decisions.
+
+**2026-12-22 (later): cross-venue allocator, simulation and dry-run only.**
+- User decisions: capital TWD 100,000 (split between USDT and USDC not given), at most 50 % per Aave pool, transfers via OKX, repository to become private (the user changes the setting).
+- `fundpilot allocate backtest|plan`, `yields/allocator.py`, `experiments/allocate_twd100k.toml`; results in `docs/yields.md`.
+- PRs #22, #23 (all dependency updates; collector and dashboard checked with the new versions) and #24 (Aave backtest) are merged. The allocator is on `claude/friendly-cerf-nsdxqv`, in its own PR.
+- Waiting for the user: OKX withdrawal fees (USDT/USDC on Polygon and Arbitrum), their real TWD/USDT spread, and making the repository private (they will do it later).
+- Open question: the allocator assumes rate spreads vanish completely and therefore under-reacts. Changing that needs data outside 2026-11-04 → 12-22 to validate.

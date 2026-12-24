@@ -1,0 +1,40 @@
+# OKX Flexible + Aave allocation for a capital of TWD 100,000. SIMULATED results.
+# TWD 100,000 / 33.032 (Taipei close 2026-12-21) = 3,027 USD. Each symbol is run with the full
+# amount; for a split, combine the results by weight.
+name = "allocate_twd100k"
+symbols = ["USDT", "USDC"]
+capital = "3027"
+chains = ["polygon", "arbitrum"]
+start = "2026-11-04T19:00:00+00:00"
+end = "2026-12-22T03:00:00+00:00"
+rebalance_hours = 24
+max_share_per_pool = "0.5"        # user decision 2026-12-22: at most half in one Aave pool
+max_utilization = "0.92"
+horizon_days = 30
+spread_half_life_days = 3
+min_gain = "0.5"                  # about 0.02 % of the capital
+chunk = "50"
+
+[costs]                           # assumptions in USD, not measured fees
+transfer = 0.1                    # per transfer between venues, via an OKX withdrawal
+[costs.tx]                        # gas per supply or withdraw
+polygon = 0.1
+arbitrum = 0.3
+
+[[policies]]
+type = "weights"
+weights = { okx = 1 }
+
+[[policies]]
+type = "weights"
+weights = { okx = 0.5, arbitrum = 0.5 }
+
+[[policies]]
+type = "weights"
+weights = { polygon = 0.5, arbitrum = 0.5 }
+
+[[policies]]
+type = "allocator"
+
+[[policies]]
+type = "chaser"                   # ignores the 50 % limit; shown for comparison only
