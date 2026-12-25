@@ -1,7 +1,8 @@
 """USDT vs USDC in OKX Simple Earn Flexible, and whether switching between them pays.
 
 Analysis of recorded hourly rates; not realised returns. Load the data first:
-``fundpilot okx backfill --days 1095``. Then: ``python experiments/okx_usdt_vs_usdc.py <db.sqlite>``.
+``fundpilot okx backfill --days 1095``. Then:
+``python experiments/okx_usdt_vs_usdc.py <db.sqlite>``.
 
 The switching rule (once a day, move to the coin whose trailing mean rate is higher by more than
 a threshold) is chosen on the first half of the data and evaluated on the second half.

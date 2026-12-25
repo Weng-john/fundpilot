@@ -88,6 +88,6 @@ Three years of recorded hourly rates; `experiments/okx_usdt_vs_usdc.py`.
 | 2025-06-25 → 2026-12-25 | 2.91 % | 2.77 % |
 | last 365 days | 2.03 % | 2.12 % |
 
-- **No lasting difference.** The gap is at most 0.2 pp and changes sign between periods.
+- **No lasting difference.** The gap in these periods is at most 0.2 pp and changes sign. Single half-years differed by up to 0.7 pp (2024 H2 in favour of USDC, 2025 H2 by 0.6 pp in favour of USDT).
 - **Switching does not pay.** The rule chosen on the first half never triggered in the second half. Over all 20 settings, the second-half median was 2.88 % at a 0.02 % switching cost and 2.47 % at 0.1 %, against 2.91 % for holding USDT.
 - So the choice can follow practical points (conversion spread to TWD, withdrawal fees, issuer risk), not the lending rate. This covers OKX only; on Aave the two coins behaved differently in the seven recorded weeks.
