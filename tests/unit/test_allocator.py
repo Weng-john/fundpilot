@@ -158,5 +158,8 @@ def test_cli_backtest_and_plan(
         capsys.readouterr()
         assert cli.main(["allocate", "plan", str(path), "--symbol", "USDC"]) == 0
         assert json.loads(capsys.readouterr().out)["mode"].startswith("DRY-RUN")
+        argv = ["allocate", "break-even", "--symbol", "USDC", "--cost-pct", "0.001"]
+        assert cli.main(argv) == 0
+        assert "break-even at the last 30 days' mean rate (2.00 %)" in capsys.readouterr().out
     finally:
         get_settings.cache_clear()

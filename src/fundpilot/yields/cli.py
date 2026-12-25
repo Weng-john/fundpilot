@@ -21,6 +21,8 @@ from fundpilot.defi.aave.backtest import (
 )
 from fundpilot.defi.aave.strategy import AllocatorConfig, plan
 from fundpilot.yields.allocator import OKX, WeightsPolicy, venue_series, withdrawable_shares
+from fundpilot.yields.breakeven import analyse
+from fundpilot.yields.compare import collect
 
 WARNING = (
     "SIMULATED on recorded rates; not realised returns. Costs are assumptions. Exchange default,"
@@ -39,6 +41,15 @@ def add_parser(sub: Any, sessions_factory: Any) -> None:
     pl.add_argument("config")
     pl.add_argument("--symbol", choices=["USDT", "USDC"], required=True)
     pl.set_defaults(func=lambda s, a: cmd_plan(s, a, sessions_factory))
+    be = a_sub.add_parser(
+        "break-even", help="days in OKX Flexible needed to repay a one-off conversion cost"
+    )
+    be.add_argument("--symbol", choices=["USDT", "USDC"], required=True)
+    be.add_argument("--cost-pct", type=float, required=True, help="round trip, e.g. 0.4 = 0.4 %%")
+    be.add_argument("--fixed-cost", type=float, default=0.0, help="round-trip fees, same unit")
+    be.add_argument("--capital", type=float, default=100_000, help="e.g. TWD")
+    be.add_argument("--days", type=int, default=1095, help="history window")
+    be.set_defaults(func=lambda s, a: cmd_break_even(s, a, sessions_factory))
 
 
 def _config(raw: dict[str, Any]) -> AllocatorConfig:
@@ -163,4 +174,36 @@ def cmd_plan(settings: Any, args: argparse.Namespace, sessions_factory: Any) -> 
             default=str,
         )
     )
+    return 0
+
+
+def cmd_break_even(settings: Any, args: argparse.Namespace, sessions_factory: Any) -> int:
+    end = utc_now()
+    with sessions_factory(settings) as sessions, session_scope(sessions) as s:
+        venues = collect(s, end - timedelta(days=args.days), end, include_bitfinex=False)
+    points = next(v.points for v in venues if v.key == f"okx_flexible_{args.symbol}")
+    if len(points) < 2:
+        print("not enough stored rates; run `fundpilot okx backfill --days 1095` first")
+        return 1
+    r = analyse(points, args.cost_pct / 100 + args.fixed_cost / args.capital)
+    print("> RECORDED rates, simple interest; exchange-rate moves are not modelled.")
+    print(f"{args.symbol} {r['first']:%Y-%m-%d} -> {r['last']:%Y-%m-%d}, {r['hours']} hours")
+    print(f"cost {r['cost'] * 100:.3f} % = {r['cost'] * args.capital:,.0f}")
+    recent = r["break_even_days_at_last_30d_rate"]
+    print(
+        f"break-even at the last 30 days' mean rate ({r['last_30d_mean_rate'] * 100:.2f} %): "
+        + (f"{recent:.0f} days" if recent is not None else "never")
+    )
+    if r["break_even_days_median"] is not None:
+        print(
+            f"break-even over all start dates: median {r['break_even_days_median']:.0f} days, "
+            f"p90 {r['break_even_days_p90']:.0f} "
+            f"({r['unfinished_starts']} of {r['starts']} starts not repaid yet)"
+        )
+    for d, h in r["net_return_by_holding_days"].items():
+        print(
+            f"hold {d:>3} days: net worst {h['worst'] * args.capital:8,.0f}"
+            f"  median {h['median'] * args.capital:8,.0f}  best {h['best'] * args.capital:8,.0f}"
+            f"  loss in {h['share_of_starts_with_loss'] * 100:.0f} % of starts"
+        )
     return 0

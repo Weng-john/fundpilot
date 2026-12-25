@@ -61,3 +61,19 @@ All figures are recorded market rates, not realised account returns.
 - The differences are a few USD. Buying and selling USDT/USDC against TWD, and moves of USD/TWD, are not included and can outweigh them: 0.4 % of the capital is 12 USD, the whole profit.
 - The allocator again trails fixed splits (see `docs/aave.md` for the reason). It has not been tuned on this window on purpose.
 - One seven-week window; fixed splits were evaluated on the same data that shows Arbitrum paying more, so this does not prove they will win later.
+
+## Break-even of the conversion cost
+
+`fundpilot allocate break-even --symbol USDT --cost-pct 0.4 --capital 100000` shows how long capital must stay in OKX Flexible to repay a one-off round trip (TWD → stablecoin → TWD). Load the history first with `fundpilot okx backfill --days 1095` (a few minutes; OKX rate limits apply).
+
+Three years of recorded hourly rates (2023-12-26 → 2026-12-25, 26,280 hours per symbol, no gaps), TWD 100,000, simple interest. The cost levels are **examples**, not measured fees:
+
+| round-trip cost | USDT, days at the last 30 days' rate (2.21 %) | USDC (1.52 %) | loss when held 90 days (share of start dates, USDT / USDC) | loss when held 180 days |
+|---|---|---|---|---|
+| 0.2 % (200) | 33 | 48 | 0 % / 0 % | 0 % / 0 % |
+| 0.4 % (400) | 66 | 96 | 15 % / 7 % | 0 % / 0 % |
+| 1.0 % (1,000) | 165 | 241 | 57 % / 51 % | 22 % / 19 % |
+
+- Rates have fallen a lot: the USDT mean was 11.2 % in 2024 H1, 3.8 % in 2025 H1, 1.4 % in 2026 H1 and 2.7 % in 2026 H2. Start dates from 2024 make the long-run shares look better than today's conditions; use the last-30-days column for a decision now.
+- Start dates overlap, so these shares are not independent trials.
+- USD/TWD moves are not modelled.
