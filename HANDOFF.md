@@ -231,4 +231,8 @@ Check `git log` for which parts landed.
 - Result: stablecoin lending is currently below insured deposits.
 - **Maintenance:** the Bank of Taiwan USD promotion ends on 2026-12-31. Look up the new one and update `benchmarks.toml`; otherwise the bar drops to 3.40 %.
 - `rate.bot.com.tw` is not on the network allow-list; the rates came from search results restricted to the bank's own site. The posted one-year USD rate (2.3 %) was read from a table without column headings, so check it.
-- The issue creation has only been tested with a fake `gh`. Run the workflow with `test_alert` once after the merge.
+- Issue creation and notification were checked with a real `test_alert` run after the merge.
+
+**2026-12-25 (later): alerts live, platform research.**
+- PR #28 merged. The `test_alert` run succeeded and the user confirmed that the GitHub notification arrived (issue #29).
+- Research on platforms usable from Taiwan and the Virtual Asset Services Act (expected 2027 Q1): `docs/research/taiwan-platforms.md`. OKX is not registered in Taiwan, so its future availability is unknown; do not build execution on it before the rules are in force.
