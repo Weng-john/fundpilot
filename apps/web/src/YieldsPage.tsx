@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { pct, type Yields } from "./api";
+import { pct, type YieldBenchmark, type Yields } from "./api";
 import { LineChart } from "./components/LineChart";
 import { Badge, Card, Empty, ErrorLine } from "./components/ui";
 import { useApi } from "./hooks";
@@ -25,6 +25,7 @@ export function YieldsPage() {
   return (
     <>
       <ErrorLine error={error} />
+      {data && <BenchmarkCard b={data.benchmark} />}
       <Card title="Net lending yield by venue" note={data?.label}>
         <div className="controls-row">
           <label>Window{" "}
@@ -60,5 +61,45 @@ export function YieldsPage() {
         <p className="note">Recorded market rates, not realised account returns. Bitfinex uses executed loans; your own offers may not fill. Risks differ: exchange custody (OKX, Bitfinex) vs smart contract/bridge (Aave).</p>
       </Card>
     </>
+  );
+}
+
+const STATUS: Record<YieldBenchmark["venues"][number]["status"], string> = {
+  beats: "beats deposits",
+  near: "near threshold",
+  below: "below deposits",
+  illiquid: "high, but may be locked",
+  insufficient_data: "not enough data",
+};
+
+function BenchmarkCard({ b }: { b: YieldBenchmark }) {
+  return (
+    <Card title="Worth it compared with an insured deposit?" note={`needs a ${b.window_days}-day mean of at least ${pct(b.required_rate)}`}>
+      <table>
+        <thead><tr><th>Option</th><th>Rate</th><th>After conversion</th><th>vs best deposit</th><th>Status</th></tr></thead>
+        <tbody>
+          {b.deposits.map((d) => (
+            <tr key={d.key} className={d.active ? "" : "muted"}>
+              <td><a href={d.source} target="_blank" rel="noreferrer">{d.label}</a></td>
+              <td>{pct(d.rate)}</td>
+              <td>{pct(d.net)}</td>
+              <td>—</td>
+              <td>{d.key === b.best_deposit ? <Badge kind="real">best deposit</Badge> : d.active ? "insured" : "expired"}</td>
+            </tr>
+          ))}
+          {b.venues.map((v) => (
+            <tr key={v.key}>
+              <td>{v.venue} {v.asset}</td>
+              <td>{pct(v.mean)}</td>
+              <td>{pct(v.net)}</td>
+              <td>{v.excess >= 0 ? "+" : "−"}{(Math.abs(v.excess) * 100).toFixed(2)} pp</td>
+              <td>{STATUS[v.status]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {b.outdated_deposits.length > 0 && <p className="note">Some deposit rates are expired or old; update benchmarks.toml before relying on this.</p>}
+      <p className="note">Assumes a {pct(b.conversion_cost)} stablecoin round trip held {b.holding_days} days, plus a {(b.margin * 100).toFixed(1)} pp margin for uninsured risk. USD/TWD moves are not included. Not investment advice.</p>
+    </Card>
   );
 }

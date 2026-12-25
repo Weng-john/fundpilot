@@ -10,8 +10,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
 from fundpilot.core.time import ensure_utc, utc_now
 from fundpilot.data.db import session_scope
+from fundpilot.data.models import Base
 from fundpilot.defi.aave.backtest import (
     AllocatorPolicy,
     BacktestConfig,
@@ -20,9 +24,11 @@ from fundpilot.defi.aave.backtest import (
     simulate,
 )
 from fundpilot.defi.aave.strategy import AllocatorConfig, plan
+from fundpilot.yields import benchmark
 from fundpilot.yields.allocator import OKX, WeightsPolicy, venue_series, withdrawable_shares
 from fundpilot.yields.breakeven import analyse
 from fundpilot.yields.compare import collect
+from fundpilot.yields.csvstore import import_dir
 
 WARNING = (
     "SIMULATED on recorded rates; not realised returns. Costs are assumptions. Exchange default,"
@@ -50,6 +56,43 @@ def add_parser(sub: Any, sessions_factory: Any) -> None:
     be.add_argument("--capital", type=float, default=100_000, help="e.g. TWD")
     be.add_argument("--days", type=int, default=1095, help="history window")
     be.set_defaults(func=lambda s, a: cmd_break_even(s, a, sessions_factory))
+
+
+def add_check_parser(sub: Any) -> None:
+    ck = sub.add_parser(
+        "check-yields", help="compare collected yields with insured deposits (for alerts)"
+    )
+    ck.add_argument("--csv-dir", required=True, help="directory written by collect-yields")
+    ck.add_argument("--output-dir", default=None, help="write alert.txt and alert.md here")
+    ck.set_defaults(func=cmd_check)
+
+
+def cmd_check(settings: Any, args: argparse.Namespace) -> int:
+    now = utc_now()
+    bench = benchmark.load()
+    start = now - timedelta(days=bench.rule.window_days + 2)
+    engine = create_engine("sqlite://")  # in memory: the CSV files are the only input
+    try:
+        Base.metadata.create_all(engine)
+        with Session(engine) as s:
+            import_dir(s, Path(args.csv_dir))
+            result = benchmark.evaluate(
+                collect(s, start, now, include_bitfinex=False),
+                benchmark.latest_utilization(s, start),
+                bench,
+                now,
+            )
+    finally:
+        engine.dispose()
+    text = benchmark.markdown(result)
+    print(f"alert: {result['alert']}")
+    print(text)
+    if args.output_dir:
+        out = Path(args.output_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "alert.txt").write_text(result["alert"] + "\n")
+        (out / "alert.md").write_text(text, encoding="utf-8")
+    return 0
 
 
 def _config(raw: dict[str, Any]) -> AllocatorConfig:

@@ -700,9 +700,11 @@ def build_parser() -> argparse.ArgumentParser:
     from fundpilot.exchanges.okx.cli import add_parser as add_okx  # noqa: PLC0415
 
     add_okx(sub, _sessions)
+    from fundpilot.yields.cli import add_check_parser  # noqa: PLC0415
     from fundpilot.yields.cli import add_parser as add_allocate  # noqa: PLC0415
 
     add_allocate(sub, _sessions)
+    add_check_parser(sub)
 
     sub.add_parser("status", help="show configuration and row counts").set_defaults(func=cmd_status)
     return parser

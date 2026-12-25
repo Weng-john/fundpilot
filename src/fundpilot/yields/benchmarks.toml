@@ -1,0 +1,42 @@
+# Insured deposits used as the bar for stablecoin yields. Maintained by hand: update rate, as_of
+# and source together. Rates are annual fractions for a one-year deposit.
+# conversion_cost: one-off round trip TWD -> currency -> TWD, fraction of the capital.
+
+[[deposits]]
+key = "bot_twd_1y"
+label = "台銀一年期台幣定存（固定利率）"
+currency = "TWD"
+rate = 0.01825
+conversion_cost = 0.0
+as_of = 2026-12-21
+source = "https://www.bigmedia.com.tw/article/1797639317344"
+
+[[deposits]]
+key = "bot_usd_1y_posted"
+label = "台銀一年期美元定存（牌告）"
+currency = "USD"
+rate = 0.023
+conversion_cost = 0.003             # ASSUMPTION: bank buy/sell spread, not verified
+as_of = 2026-12-23
+source = "https://rate.bot.com.tw/ir?Lang=zh-TW"
+
+[[deposits]]
+key = "bot_usd_1y_promo"
+label = "台銀一年期美元定存（12 月網路優惠，單筆 3,000 美元以上）"
+currency = "USD"
+rate = 0.04578
+conversion_cost = 0.003             # ASSUMPTION: bank buy/sell spread, not verified
+as_of = 2026-12-01
+valid_until = 2026-12-31
+source = "https://www.bot.com.tw/Images/File/GetFileId/c1e34ecd-67ae-4e5e-8bef-22a55b4f3d21"
+
+[rule]
+window_days = 7
+min_coverage = 0.8
+max_age_hours = 36                  # the collector runs about every 7.5 h, longest gap 25 h
+conversion_cost = 0.004             # ASSUMPTION: stablecoin round trip; replace by the real one
+holding_days = 365                  # same term as the deposits
+margin = 0.01                       # +1 pp for risks a bank deposit does not have
+clear_margin = 0.005
+max_utilization = 0.92
+deposit_max_age_days = 45
