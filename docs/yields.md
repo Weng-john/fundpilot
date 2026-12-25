@@ -91,3 +91,25 @@ Three years of recorded hourly rates; `experiments/okx_usdt_vs_usdc.py`.
 - **No lasting difference.** The gap in these periods is at most 0.2 pp and changes sign. Single half-years differed by up to 0.7 pp (2024 H2 in favour of USDC, 2025 H2 by 0.6 pp in favour of USDT).
 - **Switching does not pay.** The rule chosen on the first half never triggered in the second half. Over all 20 settings, the second-half median was 2.88 % at a 0.02 % switching cost and 2.47 % at 0.1 %, against 2.91 % for holding USDT.
 - So the choice can follow practical points (conversion spread to TWD, withdrawal fees, issuer risk), not the lending rate. This covers OKX only; on Aave the two coins behaved differently in the seven recorded weeks.
+
+## Compared with insured bank deposits, and alerts
+
+`src/fundpilot/yields/benchmarks.toml` holds the deposit rates (by hand, each with date and source) and the rule. A venue **beats** the deposits when
+
+    7-day mean rate - 0.4 % conversion cost  >=  best deposit rate net of its own conversion cost + 1 pp
+
+- The 1 pp pays for risks a deposit covered by deposit insurance does not have. USD/TWD moves are not included.
+- **Assumptions, not measured:** 0.4 % stablecoin round trip, 0.3 % bank USD round trip, one year held.
+- An alert opens at +1 pp and closes when every venue is below +0.5 pp, so it does not flap. Missing data, or an Aave pool above 92 % utilisation, neither opens nor closes one.
+- Promotions have `valid_until` and are ignored afterwards. **Update the file when a promotion ends or is renewed**: the Bank of Taiwan USD promotion (4.578 %, from USD 3,000) ends on 2026-12-31. Without it the bar falls from 5.68 % to 3.40 %, so alerts become much more likely.
+
+Where it appears: the **Yields** tab, `fundpilot check-yields --csv-dir <dir>`, and a GitHub issue labelled `yield-alert`. The `alert` job in `collect-yields.yml` opens at most one issue, assigns the repository owner (GitHub then notifies them), and closes it when the rates fall back. It uses only the workflow's own token. To test delivery: Actions → *Collect yields* → *Run workflow* → tick `test_alert`.
+
+On 2026-12-25 every venue was below the deposits: the best was Aave Arbitrum USDC, 3.03 % (2.63 % after conversion) against 4.28 % for the promotion.
+
+Replaying today's deposit rates over recorded history (not a forecast; the real deposit rates of those dates were different):
+
+| data | with the promotion | without it |
+|---|---|---|
+| OKX, 2024-01 → 2026-12 | 16 alerts, open 34 % of the time | 13 alerts, 55 % |
+| OKX + Aave, 2026-11-12 → 12-25 | 1 alert, 17 % | 1 alert, 100 % |

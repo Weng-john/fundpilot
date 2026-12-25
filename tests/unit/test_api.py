@@ -151,3 +151,5 @@ def test_yields_endpoint(sessions: sessionmaker[Session], tmp_path: Path) -> Non
     assert body["min_points_for_ranking"] == 24
     assert venues["bitfinex_fUST_2d"]["available"] is False
     assert len(body["daily"]["okx_flexible_USDT"]) >= 2
+    assert body["benchmark"]["venues"][0]["status"] == "insufficient_data"  # 2 of 7 days
+    assert body["benchmark"]["best_deposit"] in {d["key"] for d in body["benchmark"]["deposits"]}

@@ -32,5 +32,6 @@ Bitfinex does not currently accept Taiwan users, so its work is kept but paused.
 | Aave backtest on recorded snapshots | Done; seven weeks of data |
 | OKX + Aave allocation: simulation and dry-run plan | Done; does not beat fixed splits yet |
 | Conversion break-even, USDT vs USDC | Done; needs the user's real conversion cost |
+| Comparison with insured deposits, alerts as GitHub issues | Done; deposit rates are updated by hand |
 | Improve the allocator | Waiting for data outside 2026-11-04 → 12-22 (new snapshots or an archive RPC token) |
 | Execution on any venue | Not started — requires explicit human approval |

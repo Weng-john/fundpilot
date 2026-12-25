@@ -1,6 +1,6 @@
 # Handoff — current status and next steps
 
-Last updated: 2026-11-03 (UTC). Keep this file current: any agent picking up the work starts here.
+Last updated: 2026-12-25 (UTC). Newest notes are at the end. Keep this file current: any agent picking up the work starts here.
 
 ## Where things stand
 
@@ -225,3 +225,10 @@ Check `git log` for which parts landed.
 - `fundpilot allocate break-even` (module `yields/breakeven.py`), using three years of OKX rates. Results: `docs/yields.md`. Once the user gives their real spread and fees, run it with those numbers.
 - Aave history could be read retroactively instead of waiting: the publicnode RPCs answer historical `eth_call`s only with a personal token ("Archive requests require a personal token", allnodes.com/publicnode). Its price and limits are not known. The user has to decide and register; no code for it yet.
 - **USDT vs USDC on OKX:** no lasting rate difference in three years, and switching does not pay (`docs/yields.md`). `ROADMAP.md` now reflects the current status.
+
+**2026-12-25 (later): deposit benchmark and yield alerts.**
+- User request: compare with bank deposits first, then alert. `yields/benchmark.py`, `yields/benchmarks.toml`, `fundpilot check-yields`, a card on the Yields tab, and an `alert` job in `collect-yields.yml` with `.github/scripts/yield-alert.sh`. Details: `docs/yields.md`.
+- Result: stablecoin lending is currently below insured deposits.
+- **Maintenance:** the Bank of Taiwan USD promotion ends on 2026-12-31. Look up the new one and update `benchmarks.toml`; otherwise the bar drops to 3.40 %.
+- `rate.bot.com.tw` is not on the network allow-list; the rates came from search results restricted to the bank's own site. The posted one-year USD rate (2.3 %) was read from a table without column headings, so check it.
+- The issue creation has only been tested with a fake `gh`. Run the workflow with `test_alert` once after the merge.

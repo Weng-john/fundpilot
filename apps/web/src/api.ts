@@ -143,7 +143,27 @@ export type YieldVenue = {
   last?: number;
   last_at?: string;
 };
+export type YieldBenchmark = {
+  alert: "open" | "close" | "keep";
+  deposits: {
+    key: string; label: string; currency: string; rate: number; net: number;
+    as_of: string; valid_until: string | null; active: boolean; source: string;
+  }[];
+  best_deposit: string;
+  outdated_deposits: string[];
+  window_days: number;
+  conversion_cost: number;
+  holding_days: number;
+  margin: number;
+  required_rate: number;
+  venues: {
+    key: string; venue: string; asset: string; mean: number; net: number; excess: number;
+    utilization: number | null; last_at: string;
+    status: "beats" | "near" | "below" | "illiquid" | "insufficient_data";
+  }[];
+};
 export type Yields = {
+  benchmark: YieldBenchmark;
   unit: string;
   label: string;
   venues: YieldVenue[];

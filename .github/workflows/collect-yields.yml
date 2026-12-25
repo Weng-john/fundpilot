@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Open and close a test issue to check that notifications arrive"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -55,3 +60,38 @@ jobs:
           done
           echo "::error::could not push collected data after 5 attempts"
           exit 1
+
+  # Opens one GitHub issue while a yield clearly beats insured deposits, and closes it afterwards.
+  # GitHub notifies the owner; no secrets and no Claude tokens are used.
+  alert:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: collected-data
+          path: data
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: uv sync --frozen --no-dev
+      - name: Compare with deposits
+        run: uv run fundpilot check-yields --csv-dir data/yields --output-dir alert
+      - name: Update the alert issue
+        run: bash .github/scripts/yield-alert.sh alert
+      - name: Send a test notification
+        if: ${{ inputs.test_alert }}
+        run: |
+          url=$(gh issue create --title "[測試] 利率提醒通知" --assignee "$OWNER" \
+            --body "@$OWNER 這是測試通知，收到代表利率提醒可以正常運作。此 issue 會自動關閉。")
+          gh issue close "$url"
