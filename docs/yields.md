@@ -77,3 +77,17 @@ Three years of recorded hourly rates (2023-12-26 → 2026-12-25, 26,280 hours pe
 - Rates have fallen a lot: the USDT mean was 11.2 % in 2024 H1, 3.8 % in 2025 H1, 1.4 % in 2026 H1 and 2.7 % in 2026 H2. Start dates from 2024 make the long-run shares look better than today's conditions; use the last-30-days column for a decision now.
 - Start dates overlap, so these shares are not independent trials.
 - USD/TWD moves are not modelled.
+
+## USDT or USDC in OKX Flexible?
+
+Three years of recorded hourly rates; `experiments/okx_usdt_vs_usdc.py`.
+
+| period | USDT mean | USDC mean |
+|---|---|---|
+| 2024-01-23 → 2025-06-25 | 7.39 % | 7.58 % |
+| 2025-06-25 → 2026-12-25 | 2.91 % | 2.77 % |
+| last 365 days | 2.03 % | 2.12 % |
+
+- **No lasting difference.** The gap is at most 0.2 pp and changes sign between periods.
+- **Switching does not pay.** The rule chosen on the first half never triggered in the second half. Over all 20 settings, the second-half median was 2.88 % at a 0.02 % switching cost and 2.47 % at 0.1 %, against 2.91 % for holding USDT.
+- So the choice can follow practical points (conversion spread to TWD, withdrawal fees, issuer risk), not the lending rate. This covers OKX only; on Aave the two coins behaved differently in the seven recorded weeks.

@@ -217,10 +217,11 @@ Check `git log` for which parts landed.
 **2026-12-22 (later): cross-venue allocator, simulation and dry-run only.**
 - User decisions: capital TWD 100,000 (split between USDT and USDC not given), at most 50 % per Aave pool, transfers via OKX, repository to become private (the user changes the setting).
 - `fundpilot allocate backtest|plan`, `yields/allocator.py`, `experiments/allocate_twd100k.toml`; results in `docs/yields.md`.
-- PRs #20–#25 are merged; the obsolete Dependabot PRs are closed. Everything up to the allocator is in `main`.
+- PRs #20–#26 are merged; the obsolete Dependabot PRs are closed. Everything up to the allocator is in `main`.
 - Waiting for the user: OKX withdrawal fees (USDT/USDC on Polygon and Arbitrum), their real TWD/USDT spread, and making the repository private (they will do it later).
 - Open question: the allocator assumes rate spreads vanish completely and therefore under-reacts. Changing that needs data outside 2026-11-04 → 12-22 to validate.
 
 **2026-12-25: break-even of the conversion cost; Aave history.**
 - `fundpilot allocate break-even` (module `yields/breakeven.py`), using three years of OKX rates. Results: `docs/yields.md`. Once the user gives their real spread and fees, run it with those numbers.
 - Aave history could be read retroactively instead of waiting: the publicnode RPCs answer historical `eth_call`s only with a personal token ("Archive requests require a personal token", allnodes.com/publicnode). Its price and limits are not known. The user has to decide and register; no code for it yet.
+- **USDT vs USDC on OKX:** no lasting rate difference in three years, and switching does not pay (`docs/yields.md`). `ROADMAP.md` now reflects the current status.
